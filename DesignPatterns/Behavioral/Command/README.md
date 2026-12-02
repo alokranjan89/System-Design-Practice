@@ -1,38 +1,57 @@
 # Command
 
-Command represents a request as an object. The invoker can trigger an action without knowing which receiver performs it. This is useful for interchangeable actions and can support queues, logging, or undo when those features are implemented.
+## Definition
 
-## Roles
+Command packages a request as an object. The invoker triggers the command without knowing which receiver performs the work.
 
-| Role | Responsibility |
-|---|---|
-| Command | Common operation, usually `execute()` |
-| Concrete command | Connects a request to a receiver operation |
-| Receiver | Performs the actual work |
-| Invoker | Triggers the command |
-| Client | Creates objects and wires the command to its receiver |
+## Problem it solves
 
-## Examples
+If a button or menu directly calls a particular service, the invoker becomes coupled to that service and action. A command gives the invoker one stable operation and moves the receiver call into a separate object.
 
-| File | Example |
-|---|---|
-| [`command.cpp`](command.cpp) | Basic command and remote control |
-| [`music_player.cpp`](music_player.cpp) | Music player actions |
-| [`home_control.cpp`](home_control.cpp) | Smart home actions |
+## Roles and flow
 
-Start with `command.cpp`: find where `main()` creates the receiver and command, passes it to the invoker, and triggers `execute()`. The invoker should only need the command interface.
+In [`command.cpp`](command.cpp):
 
-## Trade-off
+| Role | Class | Responsibility |
+|---|---|---|
+| Receiver | `Light` | Turns the light on or off |
+| Command interface | `Command` | Declares `execute()` |
+| Concrete command | `TurnOnCommand`, `TurnOffCommand` | Calls a receiver operation |
+| Invoker | `RemoteControl` | Executes the configured command |
+| Client | `main()` | Creates and wires the objects |
 
-Commands add classes and wiring. Use them when requests need to be selected, stored, queued, or otherwise handled independently. A direct method call is simpler for a fixed action with no such need.
+Client connects command to receiver and gives the command to the invoker. Invoker calls `execute()`; the command delegates to the receiver.
 
-## Build
+## When to use
 
-Run from this directory, one source file at a time:
+- Invokers need to trigger different actions through one interface.
+- Requests need to be stored, queued, logged, retried, or scheduled.
+- Undo/redo is required and commands can capture the information needed to reverse an action.
+
+## Advantages
+
+- Separates the request sender from the receiver.
+- Makes it possible to store and pass actions as data.
+- New commands can often be added without changing the invoker.
+
+## Disadvantages
+
+- Adds command objects and wiring for each action.
+- Client must choose and connect the correct command and receiver.
+- Undo is not automatic; each command must define how to reverse its effect and account for intervening changes.
+
+## Avoid it when
+
+A direct method call is clear and there is no need to store, switch, queue, or otherwise manage requests independently.
+
+## Other examples and build
+
+- [`music_player.cpp`](music_player.cpp): play, pause, and stop commands.
+- [`home_control.cpp`](home_control.cpp): smart-home commands.
+
+Compile one file at a time from this directory:
 
 ```powershell
 g++ -std=c++17 -Wall -Wextra command.cpp -o command.exe
 .\command.exe
 ```
-
-Substitute `music_player.cpp` or `home_control.cpp` to run the other examples.

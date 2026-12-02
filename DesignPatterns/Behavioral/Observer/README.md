@@ -1,22 +1,46 @@
 # Observer
 
-Observer lets one subject notify multiple subscribers when something changes. The subject keeps the observer interface, so it does not need to depend on each subscriber's concrete class.
+## Definition
 
-## Roles in this example
+Observer creates a one-to-many relationship: when a subject publishes an update, its registered observers are notified.
 
-[`youtube_notification.cpp`](youtube_notification.cpp) models a YouTube channel and its subscribers:
+## Problem it solves
 
-| Role | Responsibility |
+Without Observer, a publisher may need direct knowledge of every object that reacts to an event. This couples the publisher to its consumers and makes new reactions harder to add.
+
+## Roles and flow
+
+[`youtube_notification.cpp`](youtube_notification.cpp) models a channel and subscribers.
+
+| Role | Responsibility in the example |
 |---|---|
-| Subject / publisher | Stores subscribers and sends updates |
-| Observer / subscriber | Receives an update through a shared interface |
-| Client | Creates the channel and subscribers, then connects them |
+| Subject interface / concrete subject | `IChannel` / `YouTubeChannel` stores observers and publishes a new video |
+| Observer interface / concrete observer | `ISubscriber` / `Subscriber` receive the update |
+| Client | `main()` creates the channel and subscribers, then registers them |
 
-Trace `main()` to see subscribers register and receive a notification after a new video is uploaded.
+The client subscribes observers; the channel later broadcasts the event through the shared observer interface.
 
-## When it helps
+## When to use
 
-Use Observer when several parts of a program need to react to one event. Remember to manage subscriptions: stale observers and unclear notification order can make the flow harder to debug. A direct call is simpler when there is only one fixed recipient.
+- Several independent objects need to react to the same event.
+- Subscribers should be added or removed while the program runs.
+- The publisher should not depend on the consumers' concrete classes.
+
+## Advantages
+
+- Reduces direct coupling between publisher and subscribers.
+- Supports dynamic subscription and multiple reactions to one event.
+- New observer types can be added behind the common interface.
+
+## Disadvantages
+
+- A single event can trigger indirect behavior that is harder to trace.
+- Subscription lifetime must be managed to avoid stale references or missed cleanup.
+- Notification order and behavior when observers change the subject need clear rules.
+
+## Avoid it when
+
+There is one fixed consumer and a direct call is clearer. Observer is in-process object notification; it does not provide durable delivery, retries, or distributed messaging by itself.
 
 ## Build
 

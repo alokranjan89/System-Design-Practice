@@ -1,27 +1,55 @@
 # Prototype
 
-Prototype creates a new object by copying an existing configured object. It is useful when starting from a template is clearer than repeating setup, or when the concrete type is only known at runtime.
+## Definition
 
-## Examples
+Prototype creates a new object by copying an existing configured object. The object being copied is the prototype; a clone operation returns a separate object with corresponding initial state.
 
-| File | Focus |
+## Problem it solves
+
+It can avoid repeating complex initialization when many similar objects are needed, or when the concrete type is only known at runtime. Copying is only useful if its semantics are well defined.
+
+## Roles and flow
+
+| Role | Example |
 |---|---|
-| [`prototype.cpp`](prototype.cpp) | Cloneable prototype example |
-| [`game.cpp`](game.cpp) | Game-related example |
+| Prototype contract | `Cloneable` in `prototype.cpp` |
+| Concrete prototype | `NPC`, which implements `clone()` |
+| Client | Creates/configures a template, clones it, and customizes the clone |
+| Standalone concrete prototype | `Character` in `game.cpp` |
 
-Trace how each example copies an existing object and then uses the copy. If objects own mutable nested data, check whether the copy is shallow or deep; accidental sharing can cause changes to affect both objects.
+The client calls `clone()` on a configured object and receives a new object. In `prototype.cpp`, the clone uses a copy constructor.
 
-## Trade-off
+## When to use
 
-Cloning can centralize repeated setup, but copy semantics can be subtle and cloning may be unnecessary when construction is already simple. The source examples are learning exercises; review their ownership and copy behavior before reusing the approach in a larger program.
+- Initialization is expensive or has many repeated setup steps.
+- New objects should start with the state of a configured template.
+- The concrete object type is selected at runtime and should clone itself polymorphically.
 
-## Build
+## Advantages
 
-From this directory, compile one file at a time:
+- Reuses configured state without repeating setup code.
+- Can create objects without coupling the client to each concrete constructor.
+- Clones can be customized independently when copying is implemented correctly.
+
+## Disadvantages
+
+- Shallow copies can accidentally share mutable data or resources.
+- Correct deep-copy behavior may be difficult for complex object graphs.
+- Copying can be more expensive or less clear than ordinary construction.
+- The example uses raw pointers for clones, so ownership and deletion are manual.
+
+## Avoid it when
+
+Construction is simple, or the object owns resources whose copy semantics are unclear. Define whether cloning is shallow or deep before relying on it.
+
+## Examples and build
+
+- [`prototype.cpp`](prototype.cpp): cloneable NPC template.
+- [`game.cpp`](game.cpp): clone and customize a character.
+
+Compile one file at a time from this directory:
 
 ```powershell
 g++ -std=c++17 -Wall -Wextra prototype.cpp -o prototype.exe
 .\prototype.exe
 ```
-
-Substitute `game.cpp` for the other example.

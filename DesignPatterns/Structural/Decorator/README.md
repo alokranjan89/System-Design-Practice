@@ -13,7 +13,25 @@ Decorator adds behavior to an object by wrapping it in another object that imple
 
 Follow `main()` as it wraps Mario with each power-up. Each decorator keeps the `Character` interface and builds on the wrapped object's abilities.
 
-Use this when optional behavior should be composed at runtime. It adds wrapper objects and can make deeply nested combinations harder to inspect.
+## When to use
+
+Use Decorator when optional responsibilities should be added to individual objects at runtime and combinations should not require a subclass for every combination.
+
+## Advantages
+
+- Combines features dynamically through composition.
+- Adds behavior without modifying the component class.
+- Keeps each added behavior in a focused wrapper.
+
+## Disadvantages
+
+- Adds wrapper objects and indirection.
+- Deeply nested wrappers can be difficult to inspect and debug.
+- Wrapping can affect object identity or behavior that depends on the concrete type.
+
+## Avoid it when
+
+There are only a few fixed variants and a simple class or function is easier to understand. Decorator preserves the component interface; Adapter changes the interface presented to the client.
 
 ## Build
 

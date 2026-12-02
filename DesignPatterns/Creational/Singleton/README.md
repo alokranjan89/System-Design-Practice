@@ -1,33 +1,55 @@
 # Singleton
 
-Singleton restricts a class to one shared instance and provides a global access point. This can be useful for a truly shared resource, but also creates hidden global state and makes dependencies and tests harder to manage. Prefer passing a dependency explicitly when that is practical.
+## Definition
 
-## Examples in this folder
+Singleton restricts a class to one shared instance and provides a way to access it. In C++, a private constructor and a static accessor are common parts of the implementation.
 
-| File | Focus |
+## Problem it solves
+
+It prevents callers from independently creating multiple instances when the program truly requires one shared object. It does not make the object's operations thread-safe, and it introduces global state.
+
+## Roles and flow
+
+| Role | Example |
 |---|---|
-| [`singleton.cpp`](singleton.cpp) | Basic Singleton example |
-| [`singleton_variants.cpp`](singleton_variants.cpp) | Additional implementation example |
-| [`logger.cpp`](logger.cpp) | Logger use case |
+| Singleton class | `Singleton` in `singleton.cpp` and `singleton_example.cpp` |
+| Shared service | `Logger` in `logger.cpp` |
+| Client | `main()` calls the accessor and uses the returned instance |
 
-There is also a standalone [`singleton_example.cpp`](singleton_example.cpp) Singleton example at the repository root.
+The constructor controls creation; the accessor returns the shared instance. The function-local-static examples initialize on first access and use C++11's thread-safe static initialization guarantee.
 
-Read each source file's implementation before choosing it as a model. In modern C++, a function-local static is usually the simplest thread-safe initialization approach:
+## When to use
 
-```cpp
-static Logger& instance() {
-    static Logger logger;
-    return logger;
-}
-```
+- One process-wide instance is a real requirement, such as a single configuration registry.
+- Passing the dependency through constructors or function parameters is impractical for a specific reason.
 
-The one-instance property does not make a class thread-safe overall, and a Singleton remains global state. Avoid adding one just to avoid passing an object around.
+## Advantages
 
-## Build
+- Centralizes creation of the shared object.
+- Prevents accidental creation of multiple instances through the public API.
+- Function-local static initialization is concise and thread-safe during construction in modern C++.
 
-From this directory, compile one file at a time. For example:
+## Disadvantages
+
+- Global access hides dependencies and makes isolated tests harder.
+- Shared mutable state can create concurrency problems.
+- Lifetime and shutdown ordering can be difficult when other global objects use it.
+- It can make replacing the implementation harder.
+
+## Avoid it when
+
+An ordinary object passed to its users is simpler, or when the class has no requirement to be unique. A Singleton is not automatically a safe database connection pool or a thread-safe service.
+
+## Examples and build
+
+- [`singleton.cpp`](singleton.cpp): basic example.
+- [`singleton_example.cpp`](singleton_example.cpp): function-local static example.
+- [`singleton_variants.cpp`](singleton_variants.cpp): alternative implementations and notes.
+- [`logger.cpp`](logger.cpp): logger example.
+
+Compile one source file from this directory:
 
 ```powershell
-g++ -std=c++17 -Wall -Wextra singleton.cpp -o singleton.exe
-.\singleton.exe
+g++ -std=c++17 -Wall -Wextra singleton_example.cpp -o singleton_example.exe
+.\singleton_example.exe
 ```

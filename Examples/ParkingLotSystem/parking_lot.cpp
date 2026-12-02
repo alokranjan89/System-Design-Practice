@@ -1,12 +1,18 @@
+
 #include <iostream>
 #include <string>
 #include <vector>
 #include <memory>
+#include <mutex>
 #include <ctime>
-#include <unordered_map>
-#include <utility>
+#include <cmath>
+#include <atomic>
 
 using namespace std;
+
+// ==========================================
+// 1. VEHICLE
+// ==========================================
 
 enum class VehicleType
 {
@@ -17,28 +23,20 @@ enum class VehicleType
 
 class Vehicle
 {
-protected:
-    string number;
+private:
+    string licensePlate;
     VehicleType type;
 
 public:
-    // const string&:
-    // Pass string by reference to avoid unnecessary copy
-    // const ensures that we don't modify the original string.
-
-    Vehicle(
-        const string &number,
-        VehicleType type)
-        : number(number),
-          type(type)
+    Vehicle(string licensePlate, VehicleType type)
     {
+        this->licensePlate = licensePlate;
+        this->type = type;
     }
 
-    virtual ~Vehicle() = default;
-
-    string getNumber() const
+    string getLicensePlate() const
     {
-        return number;
+        return licensePlate;
     }
 
     VehicleType getType() const
@@ -47,543 +45,108 @@ public:
     }
 };
 
-class Bike : public Vehicle
-{
-public:
-    Bike(const string &number)
-        : Vehicle(
-              number,
-              VehicleType::BIKE)
-    {
-    }
-};
-
-class Car : public Vehicle
-{
-public:
-    Car(const string &number)
-        : Vehicle(
-              number,
-              VehicleType::CAR)
-    {
-    }
-};
-
-class Truck : public Vehicle
-{
-public:
-    Truck(const string &number)
-        : Vehicle(
-              number,
-              VehicleType::TRUCK)
-    {
-    }
-};
-class VehicleFactory
-{
-public:
-    static unique_ptr<Vehicle> createVehicle(
-        VehicleType type,
-        const string &number)
-    {
-        if (type == VehicleType::BIKE)
-        {
-            return make_unique<Bike>(number);
-        }
-
-        if (type == VehicleType::CAR)
-        {
-            return make_unique<Car>(number);
-        }
-
-        if (type == VehicleType::TRUCK)
-        {
-            return make_unique<Truck>(number);
-        }
-
-        return nullptr;
-    }
-};
+// ==========================================
+// 2. PARKING SPOT
+// ==========================================
 
 class ParkingSpot
 {
 private:
-    int id;
+    int spotId;
+    VehicleType supportedType;
+    Vehicle* parkedVehicle;
 
-    VehicleType supportedVehicleType;
-
-    // ParkingSpot does NOT own Vehicle.
-    // It only keeps a reference to the vehicle parked here.
-
-    Vehicle *vehicle;
+    friend class ParkingLot;
 
 public:
-    ParkingSpot(
-        int id,
-        VehicleType supportedVehicleType)
-        : id(id),
-          supportedVehicleType(supportedVehicleType),
-          vehicle(nullptr)
+    ParkingSpot(int spotId, VehicleType supportedType)
     {
-    }
-
-    int getId() const
-    {
-        return id;
+        this->spotId = spotId;
+        this->supportedType = supportedType;
+        this->parkedVehicle = nullptr;
     }
 
     bool isAvailable() const
     {
-        return vehicle == nullptr;
+        return parkedVehicle == nullptr;
     }
 
-    bool canPark(Vehicle *vehicle) const
+    bool canFitVehicle(Vehicle* vehicle) const
     {
-        // Protect against nullptr
-
-        if (vehicle == nullptr)
-            return false;
-
-        // Spot already occupied
-
-        if (!isAvailable())
-            return false;
-
-        // Check whether vehicle type matches
-        // the type supported by this spot
-
-        return vehicle->getType() ==
-               supportedVehicleType;
-    }
-
-    void park(Vehicle *vehicle)
-    {
-        if (!canPark(vehicle))
-        {
-            cout << "Vehicle cannot be parked here.\n";
-            return;
-        }
-
-        this->vehicle = vehicle;
-
-        cout << "Vehicle "
-             << vehicle->getNumber()
-             << " parked at spot "
-             << id
-             << endl;
-    }
-
-    Vehicle *removeVehicle()
-    {
-        Vehicle *removedVehicle =
-            vehicle;
-
-        // Spot becomes available
-
-        vehicle = nullptr;
-
-        return removedVehicle;
-    }
-
-    Vehicle *getVehicle() const
-    {
-        return vehicle;
-    }
-};
-
-class ParkingFloor
-{
-private:
-    int floorNumber;
-
-    // ParkingFloor OWNS ParkingSpots
-
-    vector<unique_ptr<ParkingSpot>>
-        parkingSpots;
-
-public:
-    ParkingFloor(int floorNumber)
-        : floorNumber(floorNumber)
-    {
-    }
-
-    int getFloorNumber() const
-    {
-        return floorNumber;
-    }
-
-    // Transfer ownership of ParkingSpot
-    // from caller to ParkingFloor.
-
-    void addParkingSpot(
-        unique_ptr<ParkingSpot> spot)
-    {
-        parkingSpots.push_back(
-            move(spot));
-    }
-
-    // Find first suitable available spot
-
-    ParkingSpot *getAvailableSpot(
-        Vehicle *vehicle)
-    {
-        for (auto &spot : parkingSpots)
-        {
-            if (spot->canPark(vehicle))
-            {
-                // get() gives a non-owning pointer
-
-                return spot.get();
-            }
-        }
-
-        return nullptr;
-    }
-
-    // Find a particular spot by ID
-
-    ParkingSpot *getParkingSpot(
-        int spotId)
-    {
-        for (auto &spot : parkingSpots)
-        {
-            if (spot->getId() == spotId)
-            {
-                return spot.get();
-            }
-        }
-
-        return nullptr;
-    }
-
-    // Return non-owning pointers to spots
-
-    vector<ParkingSpot *> getParkingSpots()
-    {
-        vector<ParkingSpot *> result;
-
-        for (auto &spot : parkingSpots)
-        {
-            result.push_back(
-                spot.get());
-        }
-
-        return result;
-    }
-};
-
-class Ticket
-{
-private:
-    int ticketId;
-
-    // Ticket does not own Vehicle.
-
-    Vehicle *vehicle;
-
-    int floorNumber;
-
-    int spotId;
-
-    time_t entryTime;
-
-public:
-    Ticket(
-        int ticketId,
-        Vehicle *vehicle,
-        int floorNumber,
-        int spotId)
-        : ticketId(ticketId),
-          vehicle(vehicle),
-          floorNumber(floorNumber),
-          spotId(spotId)
-    {
-        // Store the current time
-        // when ticket is created.
-
-        entryTime = time(nullptr);
-    }
-
-    int getTicketId() const
-    {
-        return ticketId;
-    }
-
-    Vehicle *getVehicle() const
-    {
-        return vehicle;
-    }
-
-    int getFloorNumber() const
-    {
-        return floorNumber;
+        return vehicle != nullptr &&
+               isAvailable() &&
+               vehicle->getType() == supportedType;
     }
 
     int getSpotId() const
     {
         return spotId;
     }
-
-    time_t getEntryTime() const
-    {
-        return entryTime;
-    }
 };
 
-enum class GateType
+// ==========================================
+// 3. PARKING FLOOR
+// ==========================================
+
+class ParkingFloor
 {
-    ENTRY,
-    EXIT
-};
-
-class Gate
-{
-protected:
-    int id;
-
-    GateType type;
-
-public:
-    Gate(
-        int id,
-        GateType type)
-        : id(id),
-          type(type)
-    {
-    }
-
-    virtual ~Gate() = default;
-
-    int getId() const
-    {
-        return id;
-    }
-
-    GateType getType() const
-    {
-        return type;
-    }
-};
-
-class EntryGate : public Gate
-{
-public:
-    EntryGate(int id)
-        : Gate(
-              id,
-              GateType::ENTRY)
-    {
-    }
-};
-
-class ExitGate : public Gate
-{
-public:
-    ExitGate(int id)
-        : Gate(
-              id,
-              GateType::EXIT)
-    {
-    }
-};
-
-class PricingStrategy
-{
-public:
-    virtual double calculatePrice(
-        Ticket *ticket,
-        time_t exitTime) = 0;
-
-    virtual ~PricingStrategy() = default;
-};
-
-class TimeBasedPricing : public PricingStrategy
-{
-public:
-    double calculatePrice(
-        Ticket *ticket,
-        time_t exitTime) override
-    {
-        double hours =
-            difftime(
-                exitTime,
-                ticket->getEntryTime()) /
-            3600.0;
-
-        if (hours < 1)
-            hours = 1;
-
-        return hours * 40;
-    }
-};
-
-class EventBasedPricing : public PricingStrategy
-{
-public:
-    double calculatePrice(
-        Ticket *ticket,
-        time_t exitTime) override
-    {
-        return 100;
-    }
-};
-
-class ParkingLot
-{
-    // make_unique creates an object and returns a unique_ptr that owns it, providing automatic memory management and avoiding manual delete
 private:
-    string name;
-
-    // ParkingLot owns ParkingFloors
-
-    vector<unique_ptr<ParkingFloor>>
-        parkingFloors;
-
-    // ParkingLot owns EntryGates
-
-    vector<unique_ptr<EntryGate>>
-        entryGates;
-
-    // ParkingLot owns ExitGates
-
-    vector<unique_ptr<ExitGate>>
-        exitGates;
-
-    // ParkingLot owns Tickets
-
-    unordered_map<
-        int,
-        unique_ptr<Ticket>>
-        tickets;
-
-    // Used to generate unique ticket IDs
-
-    int nextTicketId;
+    int floorNumber;
+    vector<unique_ptr<ParkingSpot>> spots;
 
 public:
-    ParkingLot(
-        const string &name)
-        : name(name),
-          nextTicketId(1)
+    ParkingFloor(int floorNumber)
     {
+        this->floorNumber = floorNumber;
     }
 
-    void addFloor(
-        unique_ptr<ParkingFloor> floor)
+    void addParkingSpot(int spotId, VehicleType type)
     {
-        parkingFloors.push_back(
-            move(floor));
+        spots.push_back(
+            make_unique<ParkingSpot>(spotId, type)
+        );
     }
 
-    void addEntryGate(
-        unique_ptr<EntryGate> gate)
+    int getFloorNumber() const
     {
-        entryGates.push_back(
-            move(gate));
+        return floorNumber;
     }
 
-    void addExitGate(
-        unique_ptr<ExitGate> gate)
+    ParkingSpot* findAvailableSpot(Vehicle* vehicle)
     {
-        exitGates.push_back(
-            move(gate));
-    }
-
-    ParkingSpot *findAvailableSpot(
-        Vehicle *vehicle,
-        ParkingFloor *&selectedFloor)
-    {
-        for (auto &floor : parkingFloors)
+        for (auto& spot : spots)
         {
-            ParkingSpot *spot =
-                floor->getAvailableSpot(
-                    vehicle);
-
-            if (spot != nullptr)
+            if (spot->canFitVehicle(vehicle))
             {
-                selectedFloor =
-                    floor.get();
-
-                return spot;
+                return spot.get();
             }
         }
 
-        selectedFloor = nullptr;
-
         return nullptr;
     }
+};
 
-    Ticket *enterVehicle(
-        Vehicle *vehicle)
+// ==========================================
+// 4. PARKING LOT
+// ==========================================
+
+class ParkingLot
+{
+private:
+    vector<unique_ptr<ParkingFloor>> floors;
+    mutex mtx;
+
+public:
+    void addFloor(int floorNumber)
     {
-        ParkingFloor *selectedFloor =
-            nullptr;
-
-        // Find suitable parking spot
-
-        ParkingSpot *spot =
-            findAvailableSpot(
-                vehicle,
-                selectedFloor);
-
-        // No spot available
-
-        if (spot == nullptr)
-        {
-            cout << "No parking spot available\n";
-
-            return nullptr;
-        }
-
-        // Park vehicle
-
-        spot->park(vehicle);
-
-        // Create ticket
-
-        auto ticket =
-            make_unique<Ticket>(
-                nextTicketId,
-                vehicle,
-                selectedFloor->getFloorNumber(),
-                spot->getId());
-
-        // Keep raw pointer before
-        // transferring ownership.
-
-        Ticket *ticketPointer =
-            ticket.get();
-
-        // ParkingLot now owns the ticket
-
-        tickets[nextTicketId] =
-            move(ticket);
-
-        // Generate next ID
-
-        nextTicketId++;
-
-        return ticketPointer;
+        floors.push_back(
+            make_unique<ParkingFloor>(floorNumber)
+        );
     }
 
-    Ticket *getTicket(
-        int ticketId)
+    ParkingFloor* getFloor(int floorNumber)
     {
-        auto it =
-            tickets.find(ticketId);
-
-        if (it == tickets.end())
-        {
-            return nullptr;
-        }
-
-        return it->second.get();
-    }
-
-    ParkingFloor *getFloor(
-        int floorNumber)
-    {
-        for (auto &floor : parkingFloors)
+        for (auto& floor : floors)
         {
             if (floor->getFloorNumber() == floorNumber)
             {
@@ -593,7 +156,304 @@ public:
 
         return nullptr;
     }
+
+    // Thread-safe vehicle allocation
+    ParkingSpot* parkVehicle(Vehicle* vehicle)
+    {
+        if (vehicle == nullptr)
+        {
+            return nullptr;
+        }
+
+        lock_guard<mutex> lock(mtx);
+
+        for (auto& floor : floors)
+        {
+            ParkingSpot* spot =
+                floor->findAvailableSpot(vehicle);
+
+            if (spot != nullptr)
+            {
+                spot->parkedVehicle = vehicle;
+
+                cout << "Vehicle Parked Successfully!"
+                     << endl;
+
+                return spot;
+            }
+        }
+
+        cout << "No Parking Spot Available!" << endl;
+
+        return nullptr;
+    }
+
+    // Thread-safe spot release
+    bool releaseSpot(ParkingSpot* spot)
+    {
+        if (spot == nullptr)
+        {
+            return false;
+        }
+
+        lock_guard<mutex> lock(mtx);
+
+        if (spot->parkedVehicle == nullptr)
+        {
+            return false;
+        }
+
+        spot->parkedVehicle = nullptr;
+
+        return true;
+    }
 };
+
+// ==========================================
+// 5. PARKING TICKET
+// ==========================================
+
+enum class TicketStatus
+{
+    ACTIVE,
+    PROCESSING,
+    PAID
+};
+
+class ParkingTicket
+{
+private:
+    int ticketId;
+    Vehicle* vehicle;
+    ParkingSpot* spot;
+
+    time_t entryTime;
+    time_t exitTime;
+
+    TicketStatus status;
+    mutex ticketMutex;
+
+public:
+    ParkingTicket(
+        int ticketId,
+        Vehicle* vehicle,
+        ParkingSpot* spot
+    )
+    {
+        this->ticketId = ticketId;
+        this->vehicle = vehicle;
+        this->spot = spot;
+
+        entryTime = time(nullptr);
+        exitTime = 0;
+
+        status = TicketStatus::ACTIVE;
+    }
+
+    int getTicketId() const
+    {
+        return ticketId;
+    }
+
+    time_t getEntryTime() const
+    {
+        return entryTime;
+    }
+
+    time_t getExitTime()
+    {
+        lock_guard<mutex> lock(ticketMutex);
+        return exitTime;
+    }
+
+    Vehicle* getVehicle() const
+    {
+        return vehicle;
+    }
+
+    ParkingSpot* getSpot() const
+    {
+        return spot;
+    }
+
+    // Prevent duplicate exit processing
+    bool startExit()
+    {
+        lock_guard<mutex> lock(ticketMutex);
+
+        if (status != TicketStatus::ACTIVE)
+        {
+            return false;
+        }
+
+        status = TicketStatus::PROCESSING;
+
+        // Keep the first exit time for payment retries
+        if (exitTime == 0)
+        {
+            exitTime = time(nullptr);
+        }
+
+        return true;
+    }
+
+    void completeExit(bool success)
+    {
+        lock_guard<mutex> lock(ticketMutex);
+
+        if (success)
+        {
+            status = TicketStatus::PAID;
+        }
+        else
+        {
+            status = TicketStatus::ACTIVE;
+        }
+    }
+};
+
+// ==========================================
+// 6. ENTRY GATE
+// ==========================================
+
+class EntryGate
+{
+private:
+    int gateId;
+    ParkingLot* parkingLot;
+
+    static atomic<int> nextTicketId;
+
+public:
+    EntryGate(int gateId, ParkingLot* parkingLot)
+    {
+        this->gateId = gateId;
+        this->parkingLot = parkingLot;
+    }
+
+    unique_ptr<ParkingTicket> enter(Vehicle* vehicle)
+    {
+        if (vehicle == nullptr || parkingLot == nullptr)
+        {
+            return nullptr;
+        }
+
+        ParkingSpot* spot =
+            parkingLot->parkVehicle(vehicle);
+
+        if (spot == nullptr)
+        {
+            return nullptr;
+        }
+
+        int id = nextTicketId.fetch_add(1);
+
+        return make_unique<ParkingTicket>(
+            id,
+            vehicle,
+            spot
+        );
+    }
+};
+
+atomic<int> EntryGate::nextTicketId{1};
+
+// ==========================================
+// 7. PRICING STRATEGY
+// ==========================================
+
+class PricingStrategy
+{
+public:
+    virtual double calculatePrice(
+        time_t entryTime,
+        time_t exitTime
+    ) = 0;
+
+    virtual ~PricingStrategy() = default;
+};
+
+// ==========================================
+// 8. HOURLY PRICING
+// ==========================================
+
+class HourlyPricing : public PricingStrategy
+{
+public:
+    double calculatePrice(
+        time_t entryTime,
+        time_t exitTime
+    ) override
+    {
+        double seconds =
+            difftime(exitTime, entryTime);
+
+        if (seconds <= 0)
+        {
+            return 20;
+        }
+
+        double hours = ceil(seconds / 3600.0);
+
+        return hours * 20;
+    }
+};
+
+// ==========================================
+// 9. WEEKEND PRICING
+// ==========================================
+
+class WeekendPricing : public PricingStrategy
+{
+public:
+    double calculatePrice(
+        time_t entryTime,
+        time_t exitTime
+    ) override
+    {
+        double seconds =
+            difftime(exitTime, entryTime);
+
+        if (seconds <= 0)
+        {
+            return 30;
+        }
+
+        double hours = ceil(seconds / 3600.0);
+
+        return hours * 30;
+    }
+};
+
+// ==========================================
+// 10. EVENT PRICING
+// ==========================================
+
+class EventPricing : public PricingStrategy
+{
+public:
+    double calculatePrice(
+        time_t entryTime,
+        time_t exitTime
+    ) override
+    {
+        double seconds =
+            difftime(exitTime, entryTime);
+
+        if (seconds <= 0)
+        {
+            return 50;
+        }
+
+        double hours = ceil(seconds / 3600.0);
+
+        return hours * 50;
+    }
+};
+
+// ==========================================
+// 11. PAYMENT STRATEGY
+// ==========================================
 
 class PaymentStrategy
 {
@@ -603,198 +463,269 @@ public:
     virtual ~PaymentStrategy() = default;
 };
 
-class CashPayment : public PaymentStrategy
+// ==========================================
+// 12. UPI PAYMENT
+// ==========================================
+
+class UPIPayment : public PaymentStrategy
 {
 public:
     bool pay(double amount) override
     {
-        cout << "Paid ₹" << amount << " using Cash" << endl;
+        cout << "Paid Rs. " << amount
+             << " using UPI" << endl;
 
         return true;
     }
 };
+
+// ==========================================
+// 13. CARD PAYMENT
+// ==========================================
 
 class CardPayment : public PaymentStrategy
 {
 public:
     bool pay(double amount) override
     {
-        cout << "Paid ₹" << amount << " using Card" << endl;
+        cout << "Paid Rs. " << amount
+             << " using Card" << endl;
 
         return true;
     }
 };
+
+// ==========================================
+// 14. CASH PAYMENT
+// ==========================================
+
+class CashPayment : public PaymentStrategy
+{
+public:
+    bool pay(double amount) override
+    {
+        cout << "Paid Rs. " << amount
+             << " using Cash" << endl;
+
+        return true;
+    }
+};
+
+// ==========================================
+// 15. PAYMENT PROCESSOR
+// ==========================================
+
 class PaymentProcessor
 {
-private:
-    PaymentStrategy *paymentStrategy;
-
 public:
-    PaymentProcessor(PaymentStrategy *paymentStrategy)
-        : paymentStrategy(paymentStrategy)
+    bool processPayment(
+        PaymentStrategy* strategy,
+        double amount
+    )
     {
-    }
+        if (strategy == nullptr)
+        {
+            return false;
+        }
 
-    bool processPayment(double amount)
-    {
-        return paymentStrategy->pay(amount);
+        return strategy->pay(amount);
     }
 };
 
-class ParkingProcessor
+// ==========================================
+// 16. EXIT GATE
+// ==========================================
+
+class ExitGate
 {
 private:
-    ParkingLot *parkingLot;
+    int gateId;
+    ParkingLot* parkingLot;
+
+    PricingStrategy* pricingStrategy;
+    PaymentProcessor paymentProcessor;
 
 public:
-    ParkingProcessor(ParkingLot *parkingLot)
-        : parkingLot(parkingLot)
+    ExitGate(
+        int gateId,
+        ParkingLot* parkingLot,
+        PricingStrategy* pricingStrategy
+    )
     {
+        this->gateId = gateId;
+        this->parkingLot = parkingLot;
+        this->pricingStrategy = pricingStrategy;
     }
 
-    Ticket *parkVehicle(Vehicle *vehicle)
+    bool processExit(
+        ParkingTicket* ticket,
+        PaymentStrategy* payment
+    )
     {
-        return parkingLot->enterVehicle(vehicle);
+        if (
+            ticket == nullptr ||
+            payment == nullptr ||
+            parkingLot == nullptr ||
+            pricingStrategy == nullptr
+        )
+        {
+            return false;
+        }
+
+        // Step 1: Lock ticket for exit processing
+        if (!ticket->startExit())
+        {
+            cout << "Ticket already processed!"
+                 << endl;
+
+            return false;
+        }
+
+        // Step 2: Calculate price
+        double amount = pricingStrategy->calculatePrice(
+            ticket->getEntryTime(),
+            ticket->getExitTime()
+        );
+
+        cout << "Parking Fee: Rs. "
+             << amount << endl;
+
+        // Step 3: Process payment
+        bool paymentSuccessful =
+            paymentProcessor.processPayment(
+                payment,
+                amount
+            );
+
+        if (!paymentSuccessful)
+        {
+            ticket->completeExit(false);
+
+            cout << "Payment Failed!" << endl;
+
+            return false;
+        }
+
+        // Step 4: Release parking spot
+        bool released =
+            parkingLot->releaseSpot(ticket->getSpot());
+
+        if (!released)
+        {
+            ticket->completeExit(false);
+
+            cout << "Could not release parking spot!"
+                 << endl;
+
+            return false;
+        }
+
+        // Step 5: Mark ticket as paid
+        ticket->completeExit(true);
+
+        cout << "Vehicle Exited Successfully!"
+             << endl;
+
+        return true;
     }
-
-    bool exitVehicle(
-    int ticketId,
-    PricingStrategy *pricingStrategy,
-    PaymentStrategy *paymentStrategy)
-{
-    // Find ticket
-    Ticket *ticket =
-        parkingLot->getTicket(ticketId);
-
-    if (ticket == nullptr)
-    {
-        cout << "Invalid ticket\n";
-        return false;
-    }
-
-    // Get exit time
-    time_t exitTime = time(nullptr);
-
-    // Calculate parking fee
-    double amount =
-        pricingStrategy->calculatePrice(
-            ticket,
-            exitTime);
-
-    cout << "Parking fee: ₹"
-         << amount
-         << endl;
-
-    // Process payment
-    PaymentProcessor paymentProcessor(
-        paymentStrategy);
-
-    bool paymentSuccessful =
-        paymentProcessor.processPayment(amount);
-
-    if (!paymentSuccessful)
-    {
-        cout << "Payment failed\n";
-        return false;
-    }
-
-    // Find the parking floor
-    ParkingFloor *floor =
-        parkingLot->getFloor(
-            ticket->getFloorNumber());
-
-    if (floor == nullptr)
-    {
-        cout << "Floor not found\n";
-        return false;
-    }
-
-    // Find the parking spot
-    ParkingSpot *spot =
-        floor->getParkingSpot(
-            ticket->getSpotId());
-
-    if (spot == nullptr)
-    {
-        cout << "Parking spot not found\n";
-        return false;
-    }
-
-    // Remove vehicle
-    spot->removeVehicle();
-
-    cout << "Vehicle exited successfully\n";
-
-    return true;
-}
 };
+
+// ==========================================
+// 17. MAIN FUNCTION
+// ==========================================
 
 int main()
 {
-    ParkingLot lot("My Parking Lot");
+    // Create parking lot
+    ParkingLot parkingLot;
 
-    // Create floor
-    auto floor1 =
-        make_unique<ParkingFloor>(1);
+    // Create floors
+    parkingLot.addFloor(1);
+    parkingLot.addFloor(2);
 
-    // Add parking spots
-    floor1->addParkingSpot(
-        make_unique<ParkingSpot>(
-            1,
-            VehicleType::BIKE));
+    // Configure floor 1
+    ParkingFloor* floor1 = parkingLot.getFloor(1);
 
-    floor1->addParkingSpot(
-        make_unique<ParkingSpot>(
-            2,
-            VehicleType::CAR));
+    floor1->addParkingSpot(101, VehicleType::CAR);
+    floor1->addParkingSpot(102, VehicleType::BIKE);
+    floor1->addParkingSpot(103, VehicleType::TRUCK);
 
-    floor1->addParkingSpot(
-        make_unique<ParkingSpot>(
-            3,
-            VehicleType::TRUCK));
+    // Configure floor 2
+    ParkingFloor* floor2 = parkingLot.getFloor(2);
 
-    lot.addFloor(move(floor1));
+    floor2->addParkingSpot(201, VehicleType::CAR);
+    floor2->addParkingSpot(202, VehicleType::BIKE);
 
-    // Add gates
-    lot.addEntryGate(
-        make_unique<EntryGate>(1));
+    // Create vehicles
+    Vehicle car(
+        "BR01AB1234",
+        VehicleType::CAR
+    );
 
-    lot.addExitGate(
-        make_unique<ExitGate>(1));
+    Vehicle bike(
+        "BR01CD5678",
+        VehicleType::BIKE
+    );
 
-    // Create vehicle using Factory
-    auto car =
-        VehicleFactory::createVehicle(
-            VehicleType::CAR,
-            "CAR123");
+    // Create multiple entry gates
+    EntryGate entryGate1(1, &parkingLot);
+    EntryGate entryGate2(2, &parkingLot);
 
-    // Parking processor
-    ParkingProcessor processor(&lot);
+    // Vehicle enters
+    unique_ptr<ParkingTicket> carTicket =
+        entryGate1.enter(&car);
 
-    // Enter
-    Ticket *ticket =
-        processor.parkVehicle(car.get());
+    unique_ptr<ParkingTicket> bikeTicket =
+        entryGate2.enter(&bike);
 
-    if (ticket == nullptr)
+    // Check tickets
+    if (carTicket == nullptr || bikeTicket == nullptr)
     {
+        cout << "Parking entry failed!" << endl;
         return 0;
     }
 
-    cout << "Ticket ID: "
-         << ticket->getTicketId()
-         << endl;
+    cout << "\nCar Ticket ID: "
+         << carTicket->getTicketId() << endl;
 
-    // Pricing strategy
-    TimeBasedPricing pricing;
+    cout << "Bike Ticket ID: "
+         << bikeTicket->getTicketId() << endl;
 
-    // Payment strategy
-    CashPayment payment;
+    // Create pricing strategies
+    HourlyPricing hourlyPricing;
 
-    // Exit
-    processor.exitVehicle(
-        ticket->getTicketId(),
-        &pricing,
-        &payment);
+    // Create payment methods
+    UPIPayment upi;
+    CardPayment card;
+
+    // Create multiple exit gates
+    ExitGate exitGate1(
+        1,
+        &parkingLot,
+        &hourlyPricing
+    );
+
+    ExitGate exitGate2(
+        2,
+        &parkingLot,
+        &hourlyPricing
+    );
+
+    // Car exits using UPI
+    cout << "\n--- Car Exit ---" << endl;
+
+    exitGate1.processExit(
+        carTicket.get(),
+        &upi
+    );
+
+    // Bike exits using Card
+    cout << "\n--- Bike Exit ---" << endl;
+
+    exitGate2.processExit(
+        bikeTicket.get(),
+        &card
+    );
 
     return 0;
 }

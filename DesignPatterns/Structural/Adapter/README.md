@@ -20,9 +20,28 @@ In the object-adapter approach used here, the adapter **has** an Adaptee and **i
 
 Trace each example from `main()` and identify the Target, Adapter, Adaptee, and Client. The first example also prints the adapted result.
 
+## Typical flow
+
+1. Client calls a method on the Target interface.
+2. The Adapter receives the call and translates it.
+3. The Adapter delegates to the Adaptee.
+4. The Adapter returns the result in the form the client expects.
+
 ## When it helps
 
 Use Adapter when integrating legacy or third-party code, or when multiple implementations need to fit one client interface. Skip it if the interfaces already match and a direct call is clear. Adapter translates an interface; Facade simplifies access to a subsystem, and Decorator keeps the interface while adding behavior.
+
+## Advantages
+
+- Reuses a class without changing its implementation.
+- Keeps vendor-specific calls and conversion at one boundary.
+- Lets the client depend on a stable Target interface.
+
+## Disadvantages
+
+- Adds a wrapper and an extra hop to trace.
+- Conversion may lose information or fail; the adapter must define how errors are handled.
+- Many incompatible APIs can produce many adapters to maintain.
 
 ## Build
 
